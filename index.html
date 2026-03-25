@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PixelDoro">
+<meta name="theme-color" content="#0a0a0b">
+<meta name="description" content="A pixel hourglass Pomodoro focus timer">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>PixelDoro – Focus Timer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --bg: #0a0a0b;
+    --panel: #111113;
+    --panel2: #18181b;
+    --border: #252528;
+    --accent: #d4d4d8;
+    --accent2: #a1a1aa;
+    --break-color: #71717a;
+    --flow-color: #52525b;
+    --sand: #c4c4c8;
+    --sand-dark: #8c8c90;
+    --glass: rgba(255,255,255,0.03);
+    --text: #e4e4e7;
+    --text-dim: #52525b;
+    --red: #7f1d1d;
+    --pixel: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  header {
+    width: 100%;
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .logo {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 13px;
+    color: var(--text);
+    letter-spacing: 1px;
+  }
+
+  .logo span { color: var(--accent2); }
+
+  .header-controls { display: flex; gap: 10px; }
+
+  .icon-btn {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    width: 36px; height: 36px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+    image-rendering: pixelated;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--accent2); background: rgba(255,255,255,0.04); }
+
+  .main {
+    display: flex;
+    gap: 0;
+    width: 100%;
+    max-width: 1100px;
+    padding: 24px 16px;
+    align-items: flex-start;
+  }
+
+  /* LEFT COLUMN */
+  .left-col {
+    flex: 0 0 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* CENTER */
+  .center-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 0 20px;
+  }
+
+  /* RIGHT COLUMN */
+  .right-col {
+    flex: 0 0 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 14px;
+  }
+
+  .card-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+
+  /* MODE TABS */
+  .mode-tabs {
+    display: flex;
+    gap: 0;
+    width: 100%;
+    margin-bottom: 4px;
+  }
+
+  .mode-tab {
+    flex: 1;
+    padding: 8px 4px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 6px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+    line-height: 1.6;
+  }
+
+  .mode-tab.active {
+    background: var(--panel2);
+    color: var(--text);
+    border-color: var(--accent2);
+  }
+
+  .mode-tab:not(.active):hover { color: var(--text); background: var(--panel); }
+
+  /* SESSION INDICATOR */
+  .session-dots {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    margin-bottom: 4px;
+  }
+
+  .dot {
+    width: 10px; height: 10px;
+    background: var(--border);
+    image-rendering: pixelated;
+    transition: background 0.2s;
+  }
+
+  .dot.done { background: var(--accent2); }
+  .dot.current { background: var(--text); animation: blink 1s infinite; }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* PHASE LABEL */
+  .phase-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--accent2);
+    text-align: center;
+    letter-spacing: 2px;
+  }
+
+  .phase-label.break { color: var(--text-dim); }
+  .phase-label.flow { color: var(--text-dim); }
+
+  /* HOURGLASS CANVAS */
+  #hourglassCanvas {
+    image-rendering: pixelated;
+    cursor: pointer;
+  }
+
+  /* TIME DISPLAY */
+  .time-display {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 32px;
+    color: var(--text);
+    letter-spacing: 4px;
+    text-align: center;
+  }
+
+  .time-display.counting-up { color: var(--accent2); }
+
+  /* CONTROLS */
+  .controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .btn {
+    padding: 12px 20px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    border: 2px solid;
+    cursor: pointer;
+    transition: all 0.1s;
+    letter-spacing: 1px;
+    position: relative;
+    image-rendering: pixelated;
+  }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    bottom: -4px; right: -4px;
+    width: 100%; height: 100%;
+    border: 2px solid;
+    border-color: inherit;
+    opacity: 0.3;
+    z-index: -1;
+  }
+
+  .btn-primary {
+    background: var(--panel2);
+    color: var(--text);
+    border-color: var(--accent2);
+  }
+  .btn-primary:hover { background: #222226; border-color: var(--text); transform: translate(-1px,-1px); }
+  .btn-primary:active { transform: translate(1px,1px); }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text-dim);
+    border-color: var(--border);
+  }
+  .btn-secondary:hover { color: var(--accent2); border-color: var(--accent2); }
+
+  .btn-sm {
+    padding: 8px 12px;
+    font-size: 7px;
+  }
+
+  .btn-break { background: var(--panel2); color: var(--text); border-color: var(--border); }
+  .btn-break:hover { border-color: var(--accent2); }
+
+  /* ADD TIME */
+  .add-time-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  /* LABEL PILLS */
+  .labels-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+
+  .label-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 11px;
+    transition: all 0.15s;
+    background: var(--panel2);
+  }
+
+  .label-item.active { border-color: var(--accent2); background: rgba(255,255,255,0.04); }
+  .label-item:hover { border-color: var(--accent2); }
+
+  .label-dot { width: 10px; height: 10px; flex-shrink: 0; }
+
+  .label-add-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  input[type="text"], input[type="number"] {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    outline: none;
+    width: 100%;
+  }
+  input:focus { border-color: var(--accent2); }
+  input[type="number"] { width: 60px; text-align: center; }
+
+  /* PASTEL SWATCHES */
+  .swatch-picker {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+    margin-top: 8px;
+    padding: 8px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+  }
+
+  .swatch {
+    width: 100%; aspect-ratio: 1;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: border-color 0.1s, transform 0.1s;
+    image-rendering: pixelated;
+  }
+
+  .swatch:hover { transform: scale(1.15); }
+  .swatch.selected { border-color: var(--text); }
+
+  /* STATS */
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-val {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--text);
+  }
+
+  /* HISTORY */
+  .history-list {
+    max-height: 160px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .history-item {
+    font-size: 10px;
+    color: var(--text-dim);
+    padding: 5px 8px;
+    border-left: 2px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+  .history-item.work { border-color: var(--accent2); }
+  .history-item.brk { border-color: var(--text-dim); }
+  .history-item.flow { border-color: var(--flow-color); }
+
+  /* SETTINGS MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 500;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    width: min(600px, 95vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px;
+  }
+
+  .modal-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    color: var(--text);
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .setting-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .setting-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .setting-row label {
+    flex: 1;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .toggle {
+    position: relative;
+    width: 36px; height: 20px;
+    cursor: pointer;
+  }
+  .toggle input { display: none; }
+  .toggle-slider {
+    position: absolute; inset: 0;
+    background: var(--border);
+    transition: 0.2s;
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 14px; height: 14px;
+    background: var(--text-dim);
+    top: 3px; left: 3px;
+    transition: 0.2s;
+  }
+  .toggle input:checked + .toggle-slider { background: var(--accent2); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(16px); background: #0a0a0b; }
+
+  /* EXPORT BTNS */
+  .export-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--panel); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+
+  /* NOTIFICATION TOAST */
+  .toast {
+    position: fixed;
+    bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--panel2);
+    color: var(--text);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    padding: 12px 20px;
+    z-index: 900;
+    transition: transform 0.3s;
+    letter-spacing: 1px;
+    border: 1px solid var(--accent2);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .main { flex-direction: column; align-items: center; }
+    .left-col, .right-col { flex: 0 0 auto; width: 100%; max-width: 380px; }
+    .center-col { width: 100%; }
+    .settings-grid { grid-template-columns: 1fr; }
+  }
+
+  /* PROGRESS BAR */
+  .progress-bar-wrap {
+    width: 100%;
+    max-width: 320px;
+    height: 6px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--accent2);
+    transition: width 1s linear;
+  }
+
+  .break-budget {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Pixel<span>Doro</span></div>
+  <div class="header-controls">
+    <button class="icon-btn" title="Statistics" onclick="openStats()">📊</button>
+    <button class="icon-btn" title="Settings" onclick="openSettings()">⚙️</button>
+  </div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT COL -->
+  <div class="left-col">
+
+    <!-- LABELS -->
+    <div class="card">
+      <div class="card-title">Labels</div>
+      <div class="labels-list" id="labelsList"></div>
+      <div class="label-add-row">
+        <input type="text" id="newLabelName" placeholder="New label..." style="flex:1">
+        <input type="color" id="newLabelColor" value="#ff6b35">
+        <button class="btn btn-secondary btn-sm" onclick="addLabel()">+</button>
+      </div>
+    </div>
+
+    <!-- SESSION CONFIG -->
+    <div class="card">
+      <div class="card-title">Session Config</div>
+      <div class="setting-row">
+        <label>Work (min)</label>
+        <input type="number" id="cfgWork" value="25" min="1" max="900" style="width:60px" onchange="applyConfig()">
+      </div>
+      <div class="setting-row">
+        <label>Short Break (min)</label>
+        <input type="number" id="cfgShort" value="5" min="1" max="60" style="width:60px" onchange="applyConfig()">
+      </div>
+      <div class="setting-row">
+        <label>Long Break (min)</label>
+        <input type="number" id="cfgLong" value="15" min="1" max="120" style="width:60px" onchange="applyConfig()">
+      </div>
+      <div class="setting-row">
+        <label>Sessions before long break</label>
+        <input type="number" id="cfgSessions" value="4" min="1" max="20" style="width:60px" onchange="applyConfig()">
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CENTER COL -->
+  <div class="center-col">
+
+    <!-- MODE TABS -->
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="pomodoro" onclick="setMode('pomodoro', this)">🍅 Pomodoro</button>
+      <button class="mode-tab" data-mode="flow" onclick="setMode('flow', this)">⏳ Flow</button>
+    </div>
+
+    <!-- PHASE LABEL -->
+    <div class="phase-label" id="phaseLabel">FOCUS</div>
+
+    <!-- SESSION DOTS -->
+    <div class="session-dots" id="sessionDots"></div>
+
+    <!-- HOURGLASS -->
+    <canvas id="hourglassCanvas" width="280" height="320" title="Click to pause/resume"></canvas>
+
+    <!-- PROGRESS BAR -->
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+    </div>
+
+    <!-- TIME DISPLAY -->
+    <div class="time-display" id="timeDisplay">25:00</div>
+    <div class="break-budget" id="breakBudget" style="display:none"></div>
+
+    <!-- CONTROLS -->
+    <div class="controls">
+      <button class="btn btn-secondary btn-sm" onclick="skipSession()" title="Skip">⏭ SKIP</button>
+      <button class="btn btn-primary" id="mainBtn" onclick="toggleTimer()">▶ START</button>
+      <button class="btn btn-secondary btn-sm" onclick="addMinute()" title="+1 min">+60s</button>
+    </div>
+
+    <!-- CURRENT LABEL -->
+    <div id="currentLabelBadge" style="font-size:11px;color:var(--text-dim)">No label selected</div>
+
+  </div>
+
+  <!-- RIGHT COL -->
+  <div class="right-col">
+
+    <!-- TODAY STATS -->
+    <div class="card">
+      <div class="card-title">Today</div>
+      <div class="stat-row"><span>Focus Sessions</span><span class="stat-val" id="statSessions">0</span></div>
+      <div class="stat-row"><span>Focus Time</span><span class="stat-val" id="statFocus">0m</span></div>
+      <div class="stat-row"><span>Break Time</span><span class="stat-val" id="statBreak">0m</span></div>
+      <div class="stat-row"><span>Streak</span><span class="stat-val" id="statStreak">0🔥</span></div>
+    </div>
+
+    <!-- SESSION HISTORY -->
+    <div class="card">
+      <div class="card-title">History</div>
+      <div class="history-list" id="historyList">
+        <div style="color:var(--text-dim);font-size:10px;padding:8px 0">No sessions yet</div>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:6px">
+        <button class="btn btn-secondary btn-sm" onclick="addManualSession()" style="flex:1">+ Manual</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportCSV()" style="flex:1">CSV</button>
+      </div>
+    </div>
+
+    <!-- SCREENSAVER MODE -->
+    <div class="card">
+      <div class="card-title">Display</div>
+      <div class="setting-row">
+        <label>Screensaver Mode</label>
+        <label class="toggle"><input type="checkbox" id="screensaverMode" onchange="toggleScreensaver()"><div class="toggle-slider"></div></label>
+      </div>
+      <div class="setting-row">
+        <label>Sound Alerts</label>
+        <label class="toggle"><input type="checkbox" id="soundEnabled" checked><div class="toggle-slider"></div></label>
+      </div>
+      <div class="setting-row">
+        <label>Auto-start Next</label>
+        <label class="toggle"><input type="checkbox" id="autoStart"><div class="toggle-slider"></div></label>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <div class="modal-title">
+      ⚙ SETTINGS
+      <button class="icon-btn" onclick="closeSettings()">✕</button>
+    </div>
+    <div class="settings-grid">
+      <div class="setting-group">
+        <div class="setting-label">Timer Behavior</div>
+        <div class="setting-row">
+          <label>Count-up in Flow mode</label>
+          <label class="toggle"><input type="checkbox" id="setFlowCountUp" checked><div class="toggle-slider"></div></label>
+        </div>
+        <div class="setting-row">
+          <label>Auto-start Work sessions</label>
+          <label class="toggle"><input type="checkbox" id="setAutoWork"><div class="toggle-slider"></div></label>
+        </div>
+        <div class="setting-row">
+          <label>Auto-start Breaks</label>
+          <label class="toggle"><input type="checkbox" id="setAutoBreak"><div class="toggle-slider"></div></label>
+        </div>
+        <div class="setting-row">
+          <label>Allow pausing Breaks</label>
+          <label class="toggle"><input type="checkbox" id="setPauseBreak" checked><div class="toggle-slider"></div></label>
+        </div>
+      </div>
+      <div class="setting-group">
+        <div class="setting-label">Notifications & Alerts</div>
+        <div class="setting-row">
+          <label>Screen flash on end</label>
+          <label class="toggle"><input type="checkbox" id="setFlash" checked><div class="toggle-slider"></div></label>
+        </div>
+        <div class="setting-row">
+          <label>Vibration (if supported)</label>
+          <label class="toggle"><input type="checkbox" id="setVibrate" checked><div class="toggle-slider"></div></label>
+        </div>
+        <div class="setting-row">
+          <label>Persistent notification</label>
+          <label class="toggle"><input type="checkbox" id="setPersist"><div class="toggle-slider"></div></label>
+        </div>
+        <div class="setting-row">
+          <label>Daily reminder time</label>
+          <input type="time" id="reminderTime" style="background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:6px;font-family:inherit;font-size:12px">
+        </div>
+      </div>
+      <div class="setting-group">
+        <div class="setting-label">Focus Protection</div>
+        <div class="setting-row">
+          <label>Do Not Disturb hint</label>
+          <label class="toggle"><input type="checkbox" id="setDND"><div class="toggle-slider"></div></label>
+        </div>
+      </div>
+      <div class="setting-group">
+        <div class="setting-label">Backup & Data</div>
+        <div class="export-row">
+          <button class="btn btn-secondary btn-sm" onclick="exportJSON()">Export JSON</button>
+          <button class="btn btn-secondary btn-sm" onclick="importJSON()">Import JSON</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportCSV()">Export CSV</button>
+          <button class="btn btn-secondary btn-sm" style="color:var(--red);border-color:var(--red)" onclick="resetData()">Reset All</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATS MODAL -->
+<div class="modal-overlay" id="statsModal">
+  <div class="modal">
+    <div class="modal-title">
+      📊 STATISTICS
+      <button class="icon-btn" onclick="closeStats()">✕</button>
+    </div>
+    <canvas id="statsChart" width="520" height="180" style="width:100%;margin-bottom:16px;border:1px solid var(--border)"></canvas>
+    <div id="fullStatsList"></div>
+  </div>
+</div>
+
+<!-- SCREENSAVER OVERLAY -->
+<div id="screensaver" style="display:none;position:fixed;inset:0;background:#000;z-index:800;cursor:pointer;align-items:center;justify-content:center;flex-direction:column;gap:16px" onclick="exitScreensaver()">
+  <div style="font-family:'Press Start 2P';font-size:8px;color:var(--text-dim)">CLICK TO EXIT</div>
+  <canvas id="ssCanvas" width="280" height="320" style="image-rendering:pixelated"></canvas>
+  <div style="font-family:'Press Start 2P';font-size:28px;color:#fff" id="ssTime"></div>
+  <div style="font-family:'Press Start 2P';font-size:9px;color:var(--text-dim)" id="ssPhase"></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+//  STATE
+// ============================================================
+const state = {
+  mode: 'pomodoro',       // pomodoro | flow
+  phase: 'work',          // work | break | longbreak
+  running: false,
+  secondsLeft: 25 * 60,
+  totalSeconds: 25 * 60,
+  flowSeconds: 0,
+  breakBudget: 0,
+  sessionCount: 0,
+  todaySessions: 0,
+  todayFocusSec: 0,
+  todayBreakSec: 0,
+  streak: parseInt(localStorage.getItem('px_streak') || '0'),
+  lastDate: localStorage.getItem('px_lastDate') || '',
+  labels: JSON.parse(localStorage.getItem('px_labels') || '[{"name":"Study","color":"#ff6b35"},{"name":"Work","color":"#118ab2"},{"name":"Exercise","color":"#06d6a0"}]'),
+  activeLabel: null,
+  history: JSON.parse(localStorage.getItem('px_history') || '[]'),
+  intervalId: null,
+  config: {
+    work: 25, short: 5, long: 15, sessions: 4
+  }
+};
+
+// ============================================================
+//  HOURGLASS PIXEL ENGINE
+// ============================================================
+const COLS = 14, ROWS = 20;
+const GLASS_SIZE = 20; // px per pixel cell
+
+const HG = {
+  canvas: null, ctx: null,
+  ssCanvas: null, ssCtx: null,
+  // pixel grid: 0=empty, 1=glass, 2=sand-top, 3=sand-bottom, 4=falling
+  grid: [],
+  topCount: 0,
+  botCount: 0,
+  totalSand: 0,
+  animFrame: null,
+  drip: { active: false, x: 7, y: 10, progress: 0 },
+  lastDripTime: 0,
+
+  init() {
+    this.canvas = document.getElementById('hourglassCanvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.canvas.width = COLS * GLASS_SIZE;
+    this.canvas.height = ROWS * GLASS_SIZE;
+    this.ssCanvas = document.getElementById('ssCanvas');
+    this.ssCtx = this.ssCanvas.getContext('2d');
+    this.ssCanvas.width = COLS * GLASS_SIZE;
+    this.ssCanvas.height = ROWS * GLASS_SIZE;
+    this.buildHourglass();
+    this.canvas.addEventListener('click', toggleTimer);
+    this.render();
+  },
+
+  // Define hourglass shape mask
+  buildHourglass() {
+    this.grid = Array.from({length: ROWS}, () => Array(COLS).fill(0));
+    // Hourglass shape: wider at top/bottom, narrow at middle
+    const shape = [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1], // 0 - top full
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,0], // 1
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,0], // 2
+      [0,0,1,1,1,1,1,1,1,1,1,1,0,0], // 3
+      [0,0,0,1,1,1,1,1,1,1,1,0,0,0], // 4
+      [0,0,0,0,1,1,1,1,1,1,0,0,0,0], // 5
+      [0,0,0,0,0,1,1,1,1,0,0,0,0,0], // 6
+      [0,0,0,0,0,0,1,1,0,0,0,0,0,0], // 7
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0], // 8 - neck gap
+      [0,0,0,0,0,0,0,0,0,0,0,0,0,0], // 9 - neck gap
+      [0,0,0,0,0,0,1,1,0,0,0,0,0,0], // 10 - neck lip
+      [0,0,0,0,0,1,1,1,1,0,0,0,0,0], // 11
+      [0,0,0,0,1,1,1,1,1,1,0,0,0,0], // 12
+      [0,0,0,1,1,1,1,1,1,1,1,0,0,0], // 13
+      [0,0,1,1,1,1,1,1,1,1,1,1,0,0], // 14
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,0], // 15
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,0], // 16
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,0], // 17
+      [0,1,1,1,1,1,1,1,1,1,1,1,1,0], // 18
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1], // 19 - bottom full
+    ];
+    this.shapeMask = shape;
+
+    // Count total interior cells (top half = rows 0-8)
+    let topCells = 0, botCells = 0;
+    for (let r = 0; r <= 9; r++)
+      for (let c = 0; c < COLS; c++)
+        if (shape[r][c]) topCells++;
+    for (let r = 10; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++)
+        if (shape[r][c]) botCells++;
+
+    this.topCapacity = topCells;
+    this.botCapacity = botCells;
+    this.totalSand = topCells; // starts full at top
+  },
+
+  // Fill top half with sand based on progress (0=full, 1=empty)
+  setProgress(fraction) {
+    // fraction = elapsed / total (0 at start, 1 at end)
+    this.topCount = Math.round(this.topCapacity * (1 - fraction));
+    this.botCount = Math.round(this.botCapacity * fraction);
+  },
+
+  render() {
+    const ctx = this.ctx;
+    const s = GLASS_SIZE;
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+    const accentColor = state.phase === 'work' ? '#ffd166' :
+                        state.phase === 'flow' ? '#118ab2' : '#06d6a0';
+    const sandColor = state.phase === 'work' ? '#e6961e' :
+                      state.phase === 'flow' ? '#0e6e8c' : '#04a87a';
+    const glassColor = '#1e1e2e';
+    const borderColor = state.phase === 'work' ? '#3a3010' :
+                        state.phase === 'flow' ? '#0a2a38' : '#033d2e';
+
+    // Draw glass cells
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (!this.shapeMask[r][c]) continue;
+        ctx.fillStyle = glassColor;
+        ctx.fillRect(c * s, r * s, s - 1, s - 1);
+
+        // pixel border glow
+        ctx.fillStyle = borderColor;
+        ctx.fillRect(c * s, r * s, s - 1, 1);
+        ctx.fillRect(c * s, r * s, 1, s - 1);
+      }
+    }
+
+    // Fill sand in top half (rows 0..9), column by column from bottom-up
+    let sandLeft = this.topCount;
+    for (let r = 9; r >= 0 && sandLeft > 0; r--) {
+      for (let c = 0; c < COLS && sandLeft > 0; c++) {
+        if (this.shapeMask[r][c]) {
+          ctx.fillStyle = accentColor;
+          ctx.fillRect(c * s + 1, r * s + 1, s - 3, s - 3);
+          // shimmer
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.fillRect(c * s + 1, r * s + 1, s - 3, 2);
+          sandLeft--;
+        }
+      }
+    }
+
+    // Fill sand in bottom half (rows 10..19), from bottom up
+    let botLeft = this.botCount;
+    for (let r = ROWS - 1; r >= 10 && botLeft > 0; r--) {
+      for (let c = 0; c < COLS && botLeft > 0; c++) {
+        if (this.shapeMask[r][c]) {
+          ctx.fillStyle = sandColor;
+          ctx.fillRect(c * s + 1, r * s + 1, s - 3, s - 3);
+          // shimmer
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(c * s + 1, r * s + 1, s - 3, 2);
+          botLeft--;
+        }
+      }
+    }
+
+    // Animate falling pixel through neck (rows 7-10)
+    if (state.running && this.topCount > 0) {
+      const now = Date.now();
+      if (now - this.lastDripTime > 600) {
+        this.lastDripTime = now;
+        this.drip.progress = (this.drip.progress + 0.25) % 1;
+      }
+      // Draw drip at neck
+      const dripY = 7 + Math.floor(this.drip.progress * 4);
+      ctx.fillStyle = accentColor;
+      ctx.shadowColor = accentColor;
+      ctx.shadowBlur = 6;
+      ctx.fillRect(6 * s + 2, dripY * s + 2, s - 4, s - 4);
+      ctx.shadowBlur = 0;
+    }
+
+    // Hourglass frame outline (decorative)
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 1;
+
+    // Copy to screensaver
+    if (document.getElementById('screensaver').style.display !== 'none') {
+      this.ssCtx.drawImage(this.canvas, 0, 0);
+    }
+
+    this.animFrame = requestAnimationFrame(() => this.render());
+  }
+};
+
+// ============================================================
+//  TIMER LOGIC
+// ============================================================
+function setMode(mode, el) {
+  if (state.running) { showToast('Stop timer first'); return; }
+  state.mode = mode;
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+
+  if (mode === 'flow') {
+    state.flowSeconds = 0;
+    state.breakBudget = 0;
+    document.getElementById('breakBudget').style.display = 'block';
+    updateBreakBudget();
+    document.getElementById('timeDisplay').classList.add('counting-up');
+    document.getElementById('phaseLabel').textContent = 'FLOW';
+    document.getElementById('phaseLabel').className = 'phase-label flow';
+  } else {
+    document.getElementById('breakBudget').style.display = 'none';
+    document.getElementById('timeDisplay').classList.remove('counting-up');
+    resetPomodoro();
+  }
+  updateDisplay();
+}
+
+function resetPomodoro() {
+  state.phase = 'work';
+  state.secondsLeft = state.config.work * 60;
+  state.totalSeconds = state.config.work * 60;
+  updatePhaseUI();
+}
+
+function toggleTimer() {
+  if (state.running) pauseTimer(); else startTimer();
+}
+
+function startTimer() {
+  state.running = true;
+  document.getElementById('mainBtn').textContent = '⏸ PAUSE';
+
+  if (document.getElementById('setDND').checked) {
+    showToast('Do Not Disturb: ON');
+  }
+
+  if (state.mode === 'flow') {
+    state.intervalId = setInterval(() => {
+      state.flowSeconds++;
+      // accumulate break budget: 1min break per 5min work
+      if (state.flowSeconds % 300 === 0) state.breakBudget += 60;
+      state.todayFocusSec++;
+      updateFlowDisplay();
+    }, 1000);
+  } else {
+    state.intervalId = setInterval(() => {
+      if (state.secondsLeft <= 0) {
+        sessionComplete();
+        return;
+      }
+      state.secondsLeft--;
+      if (state.phase === 'work') state.todayFocusSec++;
+      else state.todayBreakSec++;
+      updateDisplay();
+    }, 1000);
+  }
+}
+
+function pauseTimer() {
+  state.running = false;
+  clearInterval(state.intervalId);
+  document.getElementById('mainBtn').textContent = '▶ RESUME';
+}
+
+function sessionComplete() {
+  clearInterval(state.intervalId);
+  state.running = false;
+
+  playAlert();
+  flashScreen();
+  vibrate();
+
+  if (state.phase === 'work') {
+    state.sessionCount++;
+    state.todaySessions++;
+    updateStreak();
+    logHistory('work', state.config.work);
+
+    // determine next break
+    if (state.sessionCount % state.config.sessions === 0) {
+      state.phase = 'longbreak';
+      state.secondsLeft = state.config.long * 60;
+      state.totalSeconds = state.config.long * 60;
+      showToast('LONG BREAK! ' + state.config.long + ' min');
+    } else {
+      state.phase = 'break';
+      state.secondsLeft = state.config.short * 60;
+      state.totalSeconds = state.config.short * 60;
+      showToast('SHORT BREAK! ' + state.config.short + ' min');
+    }
+  } else {
+    logHistory(state.phase, state.phase === 'longbreak' ? state.config.long : state.config.short);
+    state.phase = 'work';
+    state.secondsLeft = state.config.work * 60;
+    state.totalSeconds = state.config.work * 60;
+    showToast('FOCUS TIME! ' + state.config.work + ' min');
+  }
+
+  updatePhaseUI();
+  document.getElementById('mainBtn').textContent = '▶ START';
+  updateDisplay();
+  updateStats();
+
+  if (document.getElementById('autoStart').checked ||
+      (state.phase === 'work' && document.getElementById('setAutoWork').checked) ||
+      (state.phase !== 'work' && document.getElementById('setAutoBreak').checked)) {
+    setTimeout(startTimer, 1500);
+  }
+}
+
+function skipSession() {
+  if (state.running) pauseTimer();
+  sessionComplete();
+}
+
+function addMinute() {
+  if (state.mode === 'flow') {
+    state.breakBudget += 60;
+    updateBreakBudget();
+  } else {
+    state.secondsLeft += 60;
+    state.totalSeconds += 60;
+    updateDisplay();
+  }
+  showToast('+60 SECONDS');
+}
+
+function updateDisplay() {
+  if (state.mode === 'flow') { updateFlowDisplay(); return; }
+  const m = Math.floor(state.secondsLeft / 60).toString().padStart(2, '0');
+  const s = (state.secondsLeft % 60).toString().padStart(2, '0');
+  document.getElementById('timeDisplay').textContent = m + ':' + s;
+
+  const frac = 1 - (state.secondsLeft / state.totalSeconds);
+  HG.setProgress(frac);
+  document.getElementById('progressBar').style.width = (frac * 100) + '%';
+
+  document.title = m + ':' + s + ' – PixelDoro';
+}
+
+function updateFlowDisplay() {
+  const s = state.flowSeconds;
+  const m = Math.floor(s / 60).toString().padStart(2, '0');
+  const sec = (s % 60).toString().padStart(2, '0');
+  document.getElementById('timeDisplay').textContent = m + ':' + sec;
+  document.getElementById('ssTime').textContent = m + ':' + sec;
+  updateBreakBudget();
+  document.getElementById('progressBar').style.width = Math.min((s / 3600) * 100, 100) + '%';
+}
+
+function updateBreakBudget() {
+  const bm = Math.floor(state.breakBudget / 60);
+  const bs = state.breakBudget % 60;
+  document.getElementById('breakBudget').textContent =
+    '⬛ Break budget: ' + bm + 'm ' + bs + 's';
+}
+
+function updatePhaseUI() {
+  const lbl = document.getElementById('phaseLabel');
+  const bar = document.getElementById('progressBar');
+  if (state.phase === 'work') {
+    lbl.textContent = 'FOCUS';
+    lbl.className = 'phase-label';
+    bar.style.background = 'var(--accent)';
+  } else if (state.phase === 'break') {
+    lbl.textContent = 'BREAK';
+    lbl.className = 'phase-label break';
+    bar.style.background = 'var(--break-color)';
+  } else {
+    lbl.textContent = 'LONG BREAK';
+    lbl.className = 'phase-label break';
+    bar.style.background = 'var(--break-color)';
+  }
+  updateSessionDots();
+}
+
+function applyConfig() {
+  state.config.work = parseInt(document.getElementById('cfgWork').value) || 25;
+  state.config.short = parseInt(document.getElementById('cfgShort').value) || 5;
+  state.config.long = parseInt(document.getElementById('cfgLong').value) || 15;
+  state.config.sessions = parseInt(document.getElementById('cfgSessions').value) || 4;
+  if (!state.running) resetPomodoro();
+  updateSessionDots();
+  updateDisplay();
+}
+
+// ============================================================
+//  SESSION DOTS
+// ============================================================
+function updateSessionDots() {
+  const el = document.getElementById('sessionDots');
+  el.innerHTML = '';
+  const total = state.config.sessions;
+  const completed = state.sessionCount % total;
+  for (let i = 0; i < total; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < completed ? ' done' : i === completed && state.phase === 'work' ? ' current' : '');
+    el.appendChild(d);
+  }
+}
+
+// ============================================================
+//  LABELS
+// ============================================================
+function renderLabels() {
+  const el = document.getElementById('labelsList');
+  el.innerHTML = '';
+  state.labels.forEach((lbl, i) => {
+    const item = document.createElement('div');
+    item.className = 'label-item' + (state.activeLabel === i ? ' active' : '');
+    item.innerHTML = `<div class="label-dot" style="background:${lbl.color}"></div><span style="flex:1">${lbl.name}</span><span style="font-size:9px;color:var(--text-dim);cursor:pointer" onclick="removeLabel(${i})">✕</span>`;
+    item.onclick = (e) => { if (e.target.tagName !== 'SPAN' || !e.target.onclick) selectLabel(i); };
+    el.appendChild(item);
+  });
+  saveLabels();
+  updateCurrentLabelBadge();
+}
+
+function addLabel() {
+  const name = document.getElementById('newLabelName').value.trim();
+  const color = document.getElementById('newLabelColor').value;
+  if (!name) return;
+  state.labels.push({ name, color });
+  document.getElementById('newLabelName').value = '';
+  renderLabels();
+}
+
+function removeLabel(i) {
+  state.labels.splice(i, 1);
+  if (state.activeLabel === i) state.activeLabel = null;
+  renderLabels();
+}
+
+function selectLabel(i) {
+  state.activeLabel = state.activeLabel === i ? null : i;
+  renderLabels();
+}
+
+function updateCurrentLabelBadge() {
+  const el = document.getElementById('currentLabelBadge');
+  if (state.activeLabel !== null && state.labels[state.activeLabel]) {
+    const lbl = state.labels[state.activeLabel];
+    el.innerHTML = `<span style="display:inline-block;width:8px;height:8px;background:${lbl.color};margin-right:6px"></span>${lbl.name}`;
+    el.style.color = lbl.color;
+  } else {
+    el.textContent = 'No label selected';
+    el.style.color = 'var(--text-dim)';
+  }
+}
+
+function saveLabels() {
+  localStorage.setItem('px_labels', JSON.stringify(state.labels));
+}
+
+// ============================================================
+//  STATS & HISTORY
+// ============================================================
+function updateStats() {
+  document.getElementById('statSessions').textContent = state.todaySessions;
+  document.getElementById('statFocus').textContent = Math.round(state.todayFocusSec / 60) + 'm';
+  document.getElementById('statBreak').textContent = Math.round(state.todayBreakSec / 60) + 'm';
+  document.getElementById('statStreak').textContent = state.streak + '🔥';
+  saveHistory();
+}
+
+function logHistory(type, duration) {
+  const entry = {
+    type,
+    duration,
+    label: state.activeLabel !== null ? state.labels[state.activeLabel]?.name : null,
+    ts: Date.now()
+  };
+  state.history.unshift(entry);
+  if (state.history.length > 200) state.history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (state.history.length === 0) {
+    el.innerHTML = '<div style="color:var(--text-dim);font-size:10px;padding:8px 0">No sessions yet</div>';
+    return;
+  }
+  el.innerHTML = state.history.slice(0, 20).map(h => {
+    const time = new Date(h.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    const cls = h.type === 'work' ? 'work' : h.type === 'flow' ? 'flow' : 'brk';
+    const icon = h.type === 'work' ? '🍅' : h.type === 'flow' ? '⏳' : '☕';
+    return `<div class="history-item ${cls}">${icon} ${h.label || h.type} — ${h.duration}m<span>${time}</span></div>`;
+  }).join('');
+}
+
+function addManualSession() {
+  const duration = parseInt(prompt('Session duration (minutes):') || '0');
+  if (duration > 0) {
+    logHistory('work', duration);
+    state.todaySessions++;
+    state.todayFocusSec += duration * 60;
+    updateStats();
+    showToast('SESSION LOGGED');
+  }
+}
+
+function updateStreak() {
+  const today = new Date().toDateString();
+  if (state.lastDate !== today) {
+    const yesterday = new Date(Date.now() - 86400000).toDateString();
+    state.streak = (state.lastDate === yesterday) ? state.streak + 1 : 1;
+    state.lastDate = today;
+    localStorage.setItem('px_streak', state.streak);
+    localStorage.setItem('px_lastDate', today);
+  }
+}
+
+function saveHistory() {
+  localStorage.setItem('px_history', JSON.stringify(state.history));
+}
+
+// ============================================================
+//  EXPORT / IMPORT
+// ============================================================
+function exportCSV() {
+  const rows = ['type,duration,label,timestamp'];
+  state.history.forEach(h => {
+    rows.push(`${h.type},${h.duration},${h.label || ''},${new Date(h.ts).toISOString()}`);
+  });
+  download('pixeldoro_export.csv', rows.join('\n'), 'text/csv');
+}
+
+function exportJSON() {
+  const data = { history: state.history, labels: state.labels, config: state.config };
+  download('pixeldoro_backup.json', JSON.stringify(data, null, 2), 'application/json');
+}
+
+function importJSON() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = e => {
+    const file = e.target.files[0];
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (data.history) state.history = data.history;
+        if (data.labels) state.labels = data.labels;
+        if (data.config) {
+          state.config = data.config;
+          document.getElementById('cfgWork').value = data.config.work;
+          document.getElementById('cfgShort').value = data.config.short;
+          document.getElementById('cfgLong').value = data.config.long;
+          document.getElementById('cfgSessions').value = data.config.sessions;
+        }
+        renderLabels(); renderHistory(); saveHistory();
+        showToast('IMPORTED OK');
+      } catch { showToast('IMPORT FAILED'); }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+function resetData() {
+  if (!confirm('Reset all data? This cannot be undone.')) return;
+  state.history = [];
+  state.todaySessions = 0; state.todayFocusSec = 0; state.todayBreakSec = 0;
+  state.streak = 0; state.sessionCount = 0;
+  localStorage.clear();
+  renderHistory(); updateStats();
+  showToast('DATA RESET');
+}
+
+function download(filename, content, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = filename;
+  a.click();
+}
+
+// ============================================================
+//  ALERTS
+// ============================================================
+let audioCtx = null;
+
+function playAlert() {
+  if (!document.getElementById('soundEnabled').checked) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = state.phase === 'work' ? [880, 660, 440] : [440, 660, 880];
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.frequency.value = freq;
+      osc.type = 'square';
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime + i * 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.15 + 0.3);
+      osc.start(audioCtx.currentTime + i * 0.15);
+      osc.stop(audioCtx.currentTime + i * 0.15 + 0.35);
+    });
+  } catch(e) {}
+}
+
+function flashScreen() {
+  if (!document.getElementById('setFlash').checked) return;
+  const flash = document.createElement('div');
+  flash.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0.4;z-index:9000;pointer-events:none;animation:flashAnim 0.4s forwards';
+  const style = document.createElement('style');
+  style.textContent = '@keyframes flashAnim{0%{opacity:0.4}100%{opacity:0}}';
+  document.head.appendChild(style);
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 500);
+}
+
+function vibrate() {
+  if (document.getElementById('setVibrate').checked && navigator.vibrate) {
+    navigator.vibrate([200, 100, 200]);
+  }
+}
+
+// ============================================================
+//  MODALS
+// ============================================================
+function openSettings() { document.getElementById('settingsModal').classList.add('open'); }
+function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+
+function openStats() {
+  document.getElementById('statsModal').classList.add('open');
+  drawStatsChart();
+  renderFullStats();
+}
+function closeStats() { document.getElementById('statsModal').classList.remove('open'); }
+
+function drawStatsChart() {
+  const canvas = document.getElementById('statsChart');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth || 520;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Last 7 days bar chart
+  const days = 7;
+  const daily = {};
+  state.history.forEach(h => {
+    const day = new Date(h.ts).toLocaleDateString();
+    if (!daily[day]) daily[day] = 0;
+    if (h.type === 'work' || h.type === 'flow') daily[day] += h.duration;
+  });
+
+  const labels = [];
+  const values = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000);
+    const key = d.toLocaleDateString();
+    labels.push(d.toLocaleDateString('en', { weekday: 'short' }));
+    values.push(daily[key] || 0);
+  }
+
+  const maxVal = Math.max(...values, 60);
+  const barW = (canvas.width - 40) / days;
+  const chartH = canvas.height - 40;
+
+  ctx.fillStyle = '#1a1a24';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  values.forEach((v, i) => {
+    const h = (v / maxVal) * chartH;
+    const x = 20 + i * barW + barW * 0.1;
+    const y = chartH - h + 10;
+    ctx.fillStyle = '#ff6b35';
+    ctx.fillRect(x, y, barW * 0.8, h);
+    ctx.fillStyle = '#6a6a8a';
+    ctx.font = '9px Share Tech Mono';
+    ctx.fillText(labels[i], x + barW * 0.1, canvas.height - 4);
+    if (v > 0) {
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText(v + 'm', x, y - 4);
+    }
+  });
+}
+
+function renderFullStats() {
+  const el = document.getElementById('fullStatsList');
+  const totalFocus = state.history.filter(h => h.type === 'work' || h.type === 'flow').reduce((a, h) => a + h.duration, 0);
+  const totalSessions = state.history.filter(h => h.type === 'work').length;
+  el.innerHTML = `
+    <div class="stat-row"><span>Total Focus Time</span><span class="stat-val">${totalFocus}m</span></div>
+    <div class="stat-row"><span>Total Sessions</span><span class="stat-val">${totalSessions}</span></div>
+    <div class="stat-row"><span>Current Streak</span><span class="stat-val">${state.streak}🔥</span></div>
+    <div class="stat-row"><span>History Entries</span><span class="stat-val">${state.history.length}</span></div>
+  `;
+}
+
+// ============================================================
+//  SCREENSAVER
+// ============================================================
+function toggleScreensaver() {
+  const ss = document.getElementById('screensaver');
+  if (document.getElementById('screensaverMode').checked) {
+    ss.style.display = 'flex';
+    updateSSDisplay();
+  } else {
+    ss.style.display = 'none';
+  }
+}
+
+function exitScreensaver() {
+  document.getElementById('screensaverMode').checked = false;
+  document.getElementById('screensaver').style.display = 'none';
+}
+
+function updateSSDisplay() {
+  const ss = document.getElementById('screensaver');
+  if (ss.style.display !== 'none') {
+    const m = Math.floor(state.secondsLeft / 60).toString().padStart(2, '0');
+    const s = (state.secondsLeft % 60).toString().padStart(2, '0');
+    document.getElementById('ssTime').textContent = state.mode === 'flow' ?
+      Math.floor(state.flowSeconds/60).toString().padStart(2,'0') + ':' + (state.flowSeconds%60).toString().padStart(2,'0') :
+      m + ':' + s;
+    document.getElementById('ssPhase').textContent = state.phase.toUpperCase();
+  }
+}
+
+// ============================================================
+//  TOAST
+// ============================================================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+window.addEventListener('DOMContentLoaded', () => {
+  HG.init();
+  HG.setProgress(0);
+  renderLabels();
+  renderHistory();
+  updateStats();
+  updateSessionDots();
+  updateDisplay();
+  applyConfig();
+
+  // Register Service Worker for PWA
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+
+  // close modals on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+  });
+
+  // Update screensaver periodically
+  setInterval(updateSSDisplay, 1000);
+
+  // Daily reminder
+  setInterval(() => {
+    const rt = document.getElementById('reminderTime').value;
+    if (!rt) return;
+    const [rh, rm] = rt.split(':').map(Number);
+    const now = new Date();
+    if (now.getHours() === rh && now.getMinutes() === rm && now.getSeconds() === 0) {
+      showToast('TIME TO FOCUS! 🍅');
+    }
+  }, 1000);
+});
+</script>
+</body>
+</html>
